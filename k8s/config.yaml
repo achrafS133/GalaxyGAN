@@ -1,0 +1,66 @@
+# ============================================================================
+# GalaxyGAN ConfigMaps and Secrets
+# ============================================================================
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: galaxygan-config
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+data:
+  # Model configuration
+  MODEL_RESOLUTION: "256"
+  MODEL_LATENT_DIM: "512"
+  TRUNCATION_PSI: "0.7"
+  
+  # API configuration
+  API_PORT: "8000"
+  GRADIO_PORT: "7860"
+  MAX_BATCH_SIZE: "8"
+  
+  # MLflow configuration
+  MLFLOW_TRACKING_URI: "http://mlflow.galaxygan.svc.cluster.local:5000"
+  
+  # Logging
+  LOG_LEVEL: "INFO"
+  
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: galaxygan-secrets
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+type: Opaque
+stringData:
+  # Replace with actual credentials in production
+  WANDB_API_KEY: "your-wandb-api-key"
+  AWS_ACCESS_KEY_ID: "your-aws-key"
+  AWS_SECRET_ACCESS_KEY: "your-aws-secret"
+  
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: training-config
+  namespace: galaxygan
+data:
+  stylegan3_256.yaml: |
+    data:
+      root_dir: /data
+      resolution: 256
+      channels: 3
+    
+    model:
+      latent_dim: 512
+      mapping_layers: 8
+      w_dim: 512
+    
+    training:
+      batch_size: 32
+      total_kimg: 25000
+      g_lr: 0.0025
+      d_lr: 0.0025

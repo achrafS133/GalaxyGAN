@@ -1,0 +1,44 @@
+# Prometheus Configuration for GalaxyGAN Monitoring
+# ============================================================================
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    project: galaxygan
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # FastAPI inference server metrics
+  - job_name: 'galaxygan-api'
+    static_configs:
+      - targets: ['inference:8000']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # NVIDIA GPU metrics (requires dcgm-exporter)
+  - job_name: 'nvidia-gpu'
+    static_configs:
+      - targets: ['dcgm-exporter:9400']
+    scrape_interval: 5s
+
+  # MLflow metrics
+  - job_name: 'mlflow'
+    static_configs:
+      - targets: ['mlflow:5000']
+
+  # Dagster metrics
+  - job_name: 'dagster'
+    static_configs:
+      - targets: ['dagster:3000']

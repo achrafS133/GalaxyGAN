@@ -1,0 +1,10 @@
+# ============================================================================
+# GalaxyGAN Kubernetes Namespace
+# ============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/part-of: galaxygan

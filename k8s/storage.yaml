@@ -1,0 +1,78 @@
+# ============================================================================
+# GalaxyGAN Persistent Volume Claims
+# ============================================================================
+# These PVCs use dynamic provisioning with the default storage class
+# For production, configure appropriate storage classes for your cloud provider
+# ============================================================================
+
+---
+# Training data (read-only in most deployments)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: galaxygan-data
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: fast-ssd  # Use high-IOPS storage for training
+  resources:
+    requests:
+      storage: 500Gi
+
+---
+# Training outputs (checkpoints, logs)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: galaxygan-outputs
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: fast-ssd
+  resources:
+    requests:
+      storage: 200Gi
+
+---
+# Checkpoint storage
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: galaxygan-checkpoints
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 100Gi
+
+---
+# Model storage for inference
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: galaxygan-models
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 10Gi

@@ -1,0 +1,186 @@
+# ============================================================================
+# GalaxyGAN Training Job with GPU Support
+# ============================================================================
+# Runs as a Kubernetes Job for one-off training
+# For continuous training, consider using a CronJob or Argo Workflows
+# ============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: galaxygan-training-256
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: training
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400  # Cleanup after 24h
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: galaxygan
+        app.kubernetes.io/component: training
+    spec:
+      restartPolicy: OnFailure
+      
+      # Node selection for GPU nodes
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+      
+      containers:
+        - name: training
+          image: galaxygan/training:latest
+          imagePullPolicy: Always
+          
+          command: ["python", "-m", "galaxygan.training.train"]
+          args:
+            - "--config"
+            - "/configs/stylegan3_256.yaml"
+            - "--output-dir"
+            - "/outputs"
+          
+          resources:
+            requests:
+              memory: "32Gi"
+              cpu: "8"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "64Gi"
+              cpu: "16"
+              nvidia.com/gpu: "1"
+          
+          envFrom:
+            - configMapRef:
+                name: galaxygan-config
+            - secretRef:
+                name: galaxygan-secrets
+          
+          env:
+            - name: CUDA_VISIBLE_DEVICES
+              value: "0"
+            - name: PYTORCH_CUDA_ALLOC_CONF
+              value: "expandable_segments:True"
+          
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: outputs
+              mountPath: /outputs
+            - name: checkpoints
+              mountPath: /checkpoints
+            - name: config
+              mountPath: /configs
+      
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: galaxygan-data
+        - name: outputs
+          persistentVolumeClaim:
+            claimName: galaxygan-outputs
+        - name: checkpoints
+          persistentVolumeClaim:
+            claimName: galaxygan-checkpoints
+        - name: config
+          configMap:
+            name: training-config
+
+---
+# ============================================================================
+# Multi-GPU Distributed Training Job
+# ============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: galaxygan-training-distributed
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: training-distributed
+spec:
+  backoffLimit: 2
+  completions: 1
+  parallelism: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: galaxygan
+        app.kubernetes.io/component: training-distributed
+    spec:
+      restartPolicy: OnFailure
+      
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+        node.kubernetes.io/instance-type: "p4d.24xlarge"  # 8x A100
+      
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+      
+      containers:
+        - name: training
+          image: galaxygan/training:latest
+          
+          command: ["torchrun"]
+          args:
+            - "--nproc_per_node=8"
+            - "-m"
+            - "galaxygan.training.train"
+            - "--config"
+            - "/configs/stylegan3_512.yaml"
+            - "--distributed"
+          
+          resources:
+            requests:
+              memory: "256Gi"
+              cpu: "64"
+              nvidia.com/gpu: "8"
+            limits:
+              memory: "384Gi"
+              cpu: "96"
+              nvidia.com/gpu: "8"
+          
+          envFrom:
+            - configMapRef:
+                name: galaxygan-config
+            - secretRef:
+                name: galaxygan-secrets
+          
+          env:
+            - name: NCCL_DEBUG
+              value: "INFO"
+            - name: NCCL_IB_DISABLE
+              value: "0"
+          
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: outputs
+              mountPath: /outputs
+            - name: shm
+              mountPath: /dev/shm
+            - name: config
+              mountPath: /configs
+      
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: galaxygan-data
+        - name: outputs
+          persistentVolumeClaim:
+            claimName: galaxygan-outputs
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: "64Gi"
+        - name: config
+          configMap:
+            name: training-config

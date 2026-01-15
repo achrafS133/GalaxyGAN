@@ -1,0 +1,232 @@
+# ============================================================================
+# GalaxyGAN Local Development Stack
+# ============================================================================
+# Usage:
+#   docker-compose up -d                    # Start all services
+#   docker-compose up training              # Start training only
+#   docker-compose --profile monitoring up  # Include monitoring stack
+#
+# GPU Support:
+#   Requires NVIDIA Container Toolkit: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/
+# ============================================================================
+
+version: "3.9"
+
+x-gpu-common: &gpu-common
+  runtime: nvidia
+  environment:
+    - NVIDIA_VISIBLE_DEVICES=all
+    - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+
+x-app-common: &app-common
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+  volumes:
+    - ../data:/data:ro
+    - ../outputs:/outputs
+    - ../configs:/app/configs:ro
+  env_file:
+    - ../.env
+
+services:
+  # ===========================================================================
+  # Core Services
+  # ===========================================================================
+  
+  training:
+    <<: [*app-common, *gpu-common]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: training
+    container_name: galaxygan-training
+    command: ["--config", "configs/stylegan3_256.yaml", "--output-dir", "/outputs"]
+    volumes:
+      - ../data:/data:ro
+      - ../outputs:/outputs
+      - ../checkpoints:/checkpoints
+      - ../configs:/app/configs:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    depends_on:
+      - mlflow
+
+  inference:
+    <<: *app-common
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: inference
+    container_name: galaxygan-inference
+    ports:
+      - "8000:8000"   # FastAPI
+      - "7860:7860"   # Gradio
+    volumes:
+      - ../models:/models:ro
+    environment:
+      - MODEL_PATH=/models/generator.pt
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ===========================================================================
+  # MLOps Infrastructure
+  # ===========================================================================
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.10.0
+    container_name: galaxygan-mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    environment:
+      - MLFLOW_BACKEND_STORE_URI=sqlite:///mlflow/mlflow.db
+      - MLFLOW_ARTIFACT_ROOT=/mlflow/artifacts
+    command: >
+      mlflow server 
+      --backend-store-uri sqlite:///mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+      --host 0.0.0.0
+      --port 5000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  dagster:
+    image: dagster/dagster-k8s:1.6.0
+    container_name: galaxygan-dagster
+    ports:
+      - "3000:3000"
+    volumes:
+      - ../src:/app/src:ro
+      - ../data:/data
+      - dagster-data:/opt/dagster/dagster_home
+    environment:
+      - DAGSTER_HOME=/opt/dagster/dagster_home
+      - PYTHONPATH=/app/src
+    command: >
+      dagster dev -h 0.0.0.0 -p 3000
+      -m galaxygan.pipelines
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: galaxygan-postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=dagster
+      - POSTGRES_PASSWORD=dagster
+      - POSTGRES_DB=dagster
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dagster"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2024-01-18T22-51-28Z
+    container_name: galaxygan-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  # ===========================================================================
+  # Monitoring Stack (Optional - enable with --profile monitoring)
+  # ===========================================================================
+
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: galaxygan-prometheus
+    profiles: ["monitoring"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+
+  grafana:
+    image: grafana/grafana:10.2.3
+    container_name: galaxygan-grafana
+    profiles: ["monitoring"]
+    ports:
+      - "3001:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    depends_on:
+      - prometheus
+
+  # ===========================================================================
+  # Development Utilities
+  # ===========================================================================
+
+  jupyter:
+    <<: [*app-common, *gpu-common]
+    container_name: galaxygan-jupyter
+    profiles: ["dev"]
+    ports:
+      - "8888:8888"
+    command: >
+      jupyter lab 
+      --ip=0.0.0.0 
+      --port=8888 
+      --no-browser 
+      --allow-root
+      --NotebookApp.token=''
+    volumes:
+      - ../:/app
+      - ../data:/data
+      - ../outputs:/outputs
+
+volumes:
+  mlflow-data:
+  dagster-data:
+  postgres-data:
+  minio-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  default:
+    name: galaxygan-network
+    driver: bridge

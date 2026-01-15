@@ -1,0 +1,233 @@
+# ============================================================================
+# GalaxyGAN Inference Deployment with HPA
+# ============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: galaxygan-inference
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: inference
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: galaxygan
+      app.kubernetes.io/component: inference
+  
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: galaxygan
+        app.kubernetes.io/component: inference
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+      
+      # Graceful shutdown
+      terminationGracePeriodSeconds: 30
+      
+      containers:
+        - name: inference
+          image: galaxygan/inference:latest
+          imagePullPolicy: Always
+          
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+            - name: gradio
+              containerPort: 7860
+              protocol: TCP
+          
+          resources:
+            requests:
+              memory: "8Gi"
+              cpu: "2"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "16Gi"
+              cpu: "4"
+              nvidia.com/gpu: "1"
+          
+          envFrom:
+            - configMapRef:
+                name: galaxygan-config
+            - secretRef:
+                name: galaxygan-secrets
+          
+          env:
+            - name: MODEL_PATH
+              value: "/models/generator.pt"
+            - name: CUDA_VISIBLE_DEVICES
+              value: "0"
+          
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+          
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+          
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+          
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+      
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: galaxygan-models
+
+---
+# ============================================================================
+# Service for Inference
+# ============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: galaxygan-inference
+  namespace: galaxygan
+  labels:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: inference
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: galaxygan
+    app.kubernetes.io/component: inference
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP
+    - name: gradio
+      port: 7860
+      targetPort: 7860
+      protocol: TCP
+
+---
+# ============================================================================
+# Horizontal Pod Autoscaler
+# ============================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: galaxygan-inference-hpa
+  namespace: galaxygan
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: galaxygan-inference
+  
+  minReplicas: 2
+  maxReplicas: 10
+  
+  metrics:
+    # Scale based on GPU utilization
+    - type: Pods
+      pods:
+        metric:
+          name: gpu_utilization
+        target:
+          type: AverageValue
+          averageValue: "70"
+    
+    # Scale based on request rate
+    - type: Pods
+      pods:
+        metric:
+          name: http_requests_per_second
+        target:
+          type: AverageValue
+          averageValue: "100"
+  
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 120
+
+---
+# ============================================================================
+# Ingress for External Access
+# ============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: galaxygan-ingress
+  namespace: galaxygan
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+    - hosts:
+        - api.galaxygan.example.com
+        - demo.galaxygan.example.com
+      secretName: galaxygan-tls
+  
+  rules:
+    - host: api.galaxygan.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: galaxygan-inference
+                port:
+                  number: 80
+    
+    - host: demo.galaxygan.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: galaxygan-inference
+                port:
+                  number: 7860

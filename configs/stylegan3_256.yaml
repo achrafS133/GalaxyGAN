@@ -1,0 +1,57 @@
+# GalaxyGAN StyleGAN3 Training Configuration
+# Resolution: 256x256 (MVP Phase)
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  resolution: 256
+  galaxy_zoo_url: https://zenodo.org/record/4573248/files/
+  min_quality_score: 0.7
+  random_flip: true
+  random_rotation: true
+  color_jitter: 0.05
+
+model:
+  architecture: stylegan3-t
+  resolution: 256
+  z_dim: 512
+  w_dim: 512
+  c_dim: 0  # Unconditional
+  mapping_layers: 8
+  d_epilogue_mbstd_group_size: 4
+
+training:
+  batch_size: 4
+  total_kimg: 100
+  
+  # Optimizer
+  g_lr: 0.0025
+  d_lr: 0.002
+  g_beta1: 0.0
+  g_beta2: 0.99
+  d_beta1: 0.0
+  d_beta2: 0.99
+  
+  # Regularization
+  r1_gamma: 8.2
+  
+  # Augmentation
+  augment_p: 0.0
+  ada_target: 0.6
+  
+  # Checkpointing
+  checkpoint_interval: 5000
+  eval_interval: 2500
+  
+  # Mixed precision
+  use_amp: true
+  
+  # EMA
+  ema_kimg: 10.0
+  ema_rampup: 0.05
+
+experiment:
+  mlflow_tracking_uri: http://localhost:5000
+  mlflow_experiment_name: galaxygan-256
+  wandb_project: galaxygan
+  output_dir: outputs/256
