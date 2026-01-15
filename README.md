@@ -1,4 +1,4 @@
-# 🌌 GalaxyGAN Generator
+# GalaxyGAN Generator
 
 <div align="center">
 
@@ -9,28 +9,28 @@
 
 **Production-ready GAN system for generating photorealistic synthetic galaxy images using StyleGAN3**
 
-[Features](#-features) • [Installation](#-installation) • [Quick Start](#-quick-start) • [Training](#-training) • [Results](#-results) • [API](#-api)
+[Features](#features) • [Installation](#installation) • [Quick Start](#quick-start) • [Training](#training) • [Results](#results) • [API](#api)
 
 </div>
 
 ---
 
-## 🎯 Overview
+## Overview
 
-GalaxyGAN is a state-of-the-art deep learning system that generates high-quality synthetic galaxy images using StyleGAN3 architecture. Trained on the Galaxy Zoo 2 dataset (37,000+ real galaxy images), it can produce photorealistic spiral, elliptical, and irregular galaxy images at 256×256 resolution.
+GalaxyGAN is a state-of-the-art deep learning system that generates high-quality synthetic galaxy images using StyleGAN3 architecture. Trained on the Galaxy Zoo 2 dataset (37,000+ real galaxy images), it can produce photorealistic spiral, elliptical, and irregular galaxy images at 256x256 resolution.
 
-## ✨ Features
+## Features
 
-- 🎨 **StyleGAN3-T Architecture** - Alias-free generation with translation equivariance
-- 📊 **37,000+ Galaxy Images** - Trained on Galaxy Zoo 2 citizen science dataset  
-- ⚡ **Mixed Precision Training** - FP16/FP32 for 2x faster training
-- 🔄 **Adaptive Augmentation** - ADA for stable training with limited data
-- 📈 **Experiment Tracking** - MLflow & Weights & Biases integration
-- 🚀 **Production Serving** - FastAPI + Triton Inference Server
-- 🐳 **Docker Ready** - Full containerization with Docker Compose
-- ☸️ **Kubernetes Deploy** - Helm charts for cloud deployment
+- **StyleGAN3-T Architecture** - Alias-free generation with translation equivariance
+- **37,000+ Galaxy Images** - Trained on Galaxy Zoo 2 citizen science dataset  
+- **Mixed Precision Training** - FP16/FP32 for 2x faster training
+- **Adaptive Augmentation** - ADA for stable training with limited data
+- **Experiment Tracking** - MLflow & Weights & Biases integration
+- **Production Serving** - FastAPI + Triton Inference Server
+- **Docker Ready** - Full containerization with Docker Compose
+- **Kubernetes Deploy** - Helm charts for cloud deployment
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 GalaxyGAN/
@@ -52,7 +52,7 @@ GalaxyGAN/
 └── outputs/                 # Checkpoints & generated samples
 ```
 
-## 🛠 Installation
+## Installation
 
 ### Prerequisites
 - Python 3.10+
@@ -86,7 +86,7 @@ kaggle datasets download -d jaimetrickz/galaxy-zoo-2-images
 unzip galaxy-zoo-2-images.zip -d data/raw/galaxy_zoo/
 ```
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Generate Galaxies (Inference)
 
@@ -112,7 +112,7 @@ python -m galaxygan.serving.api
 # Docs at http://localhost:8000/docs
 ```
 
-## 🏋️ Training
+## Training
 
 ### Local Training
 
@@ -134,7 +134,7 @@ python -m galaxygan.training.train train \
 For faster training on free T4/V100 GPUs:
 
 1. Open `notebooks/GalaxyGAN_Colab.ipynb` in [Google Colab](https://colab.research.google.com)
-2. Select GPU runtime (Runtime → Change runtime type → T4 GPU)
+2. Select GPU runtime (Runtime > Change runtime type > T4 GPU)
 3. Run all cells
 
 **Training times:**
@@ -157,7 +157,7 @@ model:
 
 training:
   batch_size: 4        # Adjust based on VRAM
-  total_kimg: 100      # Total training images (×1000)
+  total_kimg: 100      # Total training images (x1000)
   g_lr: 0.0025
   d_lr: 0.002
 
@@ -165,7 +165,7 @@ data:
   resolution: 256
 ```
 
-## 📊 Results
+## Results
 
 ### Training Metrics
 
@@ -180,12 +180,12 @@ data:
 
 After 100 kimg of training, the model generates realistic galaxy morphologies:
 
-- ✅ Spiral arms with proper structure
-- ✅ Elliptical galaxy shapes
-- ✅ Central bulge features
-- ✅ Realistic color gradients
+- Spiral arms with proper structure
+- Elliptical galaxy shapes
+- Central bulge features
+- Realistic color gradients
 
-## 🔌 API Reference
+## API Reference
 
 ### REST Endpoints
 
@@ -213,7 +213,7 @@ curl -X POST http://localhost:8000/generate \
 }
 ```
 
-## 🐳 Docker
+## Docker
 
 ```bash
 # Build image
@@ -226,16 +226,16 @@ docker run --gpus all -v $(pwd)/data:/app/data galaxygan:latest train
 docker run --gpus all -p 8000:8000 galaxygan:latest serve
 ```
 
-## 📦 Model Weights
+## Model Weights
 
 Pre-trained checkpoints:
 
 | Model | Resolution | kimg | Download |
 |-------|------------|------|----------|
-| GalaxyGAN-100k | 256×256 | 100 | [Coming Soon] |
-| GalaxyGAN-500k | 256×256 | 500 | [Coming Soon] |
+| GalaxyGAN-100k | 256x256 | 100 | [Coming Soon] |
+| GalaxyGAN-500k | 256x256 | 500 | [Coming Soon] |
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) for details.
 
@@ -248,21 +248,27 @@ black src/
 isort src/
 ```
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - [Galaxy Zoo](https://www.galaxyzoo.org/) for the citizen science dataset
 - [NVIDIA StyleGAN3](https://github.com/NVlabs/stylegan3) for the architecture
 - [PyTorch](https://pytorch.org/) team for the deep learning framework
 
-## 📚 Citation
+## Author
+
+**Achraf ER-RAHOUTI**
+
+- GitHub: [@achrafS133](https://github.com/achrafS133)
+
+## Citation
 
 ```bibtex
 @software{galaxygan2026,
-  author = {Achraf S.},
+  author = {Achraf ER-RAHOUTI},
   title = {GalaxyGAN: Synthetic Galaxy Image Generation with StyleGAN3},
   year = {2026},
   url = {https://github.com/achrafS133/GalaxyGAN}
@@ -272,5 +278,5 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ---
 
 <div align="center">
-Made with ❤️ for astronomy and deep learning
+Made for astronomy and deep learning research
 </div>
